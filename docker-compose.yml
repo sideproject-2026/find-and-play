@@ -1,0 +1,15 @@
+# Local database only. Run the API and website on your machine.
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: findandplay
+      POSTGRES_PASSWORD: findandplay
+      POSTGRES_DB: findandplay
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

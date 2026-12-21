@@ -1,0 +1,100 @@
+import { cache } from "react";
+
+// These types mirror the JSON in apps/api/internal/venues/model.go.
+export type City = { slug: string; name: string; venueCount: number };
+export type Setting = "indoor" | "outdoor";
+
+export type VenueSummary = {
+  slug: string;
+  name: string;
+  city: string;
+  barangay: string;
+  courtsCount: number;
+  settings: Setting[];
+  minPricePhp: number | null;
+  maxPricePhp: number | null;
+};
+
+export type SearchResult = {
+  items: VenueSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type Rate = {
+  band: "off_peak" | "peak";
+  daysMask: number;
+  startHour: number;
+  endHour: number;
+  pricePhp: number;
+};
+
+export type VenueProfile = {
+  slug: string;
+  name: string;
+  description: string;
+  addressLine: string;
+  barangay: string;
+  postalCode: string;
+  city: string;
+  citySlug: string;
+  latitude: number;
+  longitude: number;
+  courts: {
+    name: string;
+    setting: Setting;
+    surface: "concrete" | "sports_tile" | "wood" | "other";
+    hasLights: boolean;
+    notes: string;
+  }[];
+  hours: {
+    dayOfWeek: number;
+    isClosed: boolean;
+    openHour: number | null;
+    closeHour: number | null;
+  }[];
+  rates: Rate[];
+  amenities: { code: string; label: string }[];
+  channels: {
+    kind: "messenger" | "phone" | "website" | "viber" | "instagram";
+    value: string;
+    label: string;
+  }[];
+};
+
+const API_URL = process.env.API_URL ?? "http://localhost:8080";
+
+/** Returns null on 404 and throws on any other failure. */
+async function get<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${API_URL}${path}`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`API ${path} returned ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+export const getCities = cache(async () => {
+  const res = await get<{ items: City[] }>("/v1/cities");
+  return res?.items ?? [];
+});
+
+export async function searchVenues(params: {
+  city: string;
+  q: string;
+  page: number;
+}): Promise<SearchResult> {
+  const query = new URLSearchParams({
+    city: params.city,
+    q: params.q,
+    page: String(params.page),
+  });
+  const res = await get<SearchResult>(`/v1/venues?${query}`);
+  if (!res) throw new Error("API has no venue search");
+  return res;
+}
+
+export const getVenue = cache((slug: string) =>
+  get<VenueProfile>(`/v1/venues/${encodeURIComponent(slug)}`),
+);

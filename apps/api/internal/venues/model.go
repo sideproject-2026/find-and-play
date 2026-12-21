@@ -1,0 +1,89 @@
+// Package venues is the public discovery module: cities, amenities, search and
+// venue profiles. Only approved venues ever leave it (BR-01).
+package venues
+
+type City struct {
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	VenueCount int    `json:"venueCount"`
+}
+
+type Amenity struct {
+	Code  string `json:"code"`
+	Label string `json:"label"`
+}
+
+// Summary is one search result. Prices are whole pesos per court per hour, and
+// null when the venue has no rate in effect.
+type Summary struct {
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name"`
+	City        string   `json:"city"`
+	Barangay    string   `json:"barangay"`
+	CourtsCount int      `json:"courtsCount"`
+	Settings    []string `json:"settings"`
+	MinPricePHP *int     `json:"minPricePhp"`
+	MaxPricePHP *int     `json:"maxPricePhp"`
+}
+
+type SearchParams struct {
+	City     string
+	Query    string
+	Page     int
+	PageSize int
+}
+
+type SearchResult struct {
+	Items    []Summary `json:"items"`
+	Total    int       `json:"total"`
+	Page     int       `json:"page"`
+	PageSize int       `json:"pageSize"`
+}
+
+type Court struct {
+	Name      string `json:"name"`
+	Setting   string `json:"setting"`
+	Surface   string `json:"surface"`
+	HasLights bool   `json:"hasLights"`
+	Notes     string `json:"notes"`
+}
+
+// Hours is one weekday. CloseHour above 24 is past midnight.
+type Hours struct {
+	DayOfWeek int  `json:"dayOfWeek"`
+	IsClosed  bool `json:"isClosed"`
+	OpenHour  *int `json:"openHour"`
+	CloseHour *int `json:"closeHour"`
+}
+
+type Rate struct {
+	Band      string `json:"band"`
+	DaysMask  int    `json:"daysMask"`
+	StartHour int    `json:"startHour"`
+	EndHour   int    `json:"endHour"`
+	PricePHP  int    `json:"pricePhp"`
+}
+
+type Channel struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type Profile struct {
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	AddressLine string    `json:"addressLine"`
+	Barangay    string    `json:"barangay"`
+	PostalCode  string    `json:"postalCode"`
+	City        string    `json:"city"`
+	CitySlug    string    `json:"citySlug"`
+	Latitude    float64   `json:"latitude"`
+	Longitude   float64   `json:"longitude"`
+	Courts      []Court   `json:"courts"`
+	Hours       []Hours   `json:"hours"`
+	Rates       []Rate    `json:"rates"`
+	Amenities   []Amenity `json:"amenities"`
+	Channels    []Channel `json:"channels"`
+}
