@@ -33,15 +33,15 @@ export function HowTo() {
       </li>
       <li className="flex flex-col rounded-lg bg-accent p-6 text-accent-ink">
         <div aria-hidden="true" className="mb-8 flex h-24 flex-col justify-center gap-2 text-sm">
-          <span className="self-end rounded-xl rounded-br-none bg-accent-ink px-4 py-2 text-white">
-            Is a court free at 7 PM?
-          </span>
-          <span className="self-start rounded-xl rounded-bl-none bg-white px-4 py-2 text-[#0d2436]">
-            Yes, court 2 is open.
-          </span>
+          <div className="flex gap-1 font-semibold">
+            <span className="flex-1 rounded-sm bg-white px-3 py-2 text-[#0d2436]">6 PM</span>
+            <span className="flex-1 rounded-sm bg-court px-3 py-2 text-white">7 PM</span>
+            <span className="flex-1 rounded-sm bg-court px-3 py-2 text-white">8 PM</span>
+          </div>
+          <span>Court 2, 7 PM to 9 PM</span>
         </div>
-        <Step n={3} title="Contact the venue">
-          Book with the venue directly. Its contact links are on its page.
+        <Step n={3} title="Book your slots">
+          Pick up to 4 hours on a court and confirm. You pay the venue directly.
         </Step>
       </li>
     </ol>

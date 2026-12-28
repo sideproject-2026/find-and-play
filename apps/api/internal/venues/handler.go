@@ -79,7 +79,7 @@ func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) availability(w http.ResponseWriter, r *http.Request) {
 	date := r.URL.Query().Get("date")
-	if !validDate(date) {
+	if !ValidDate(date) {
 		web.Error(w, http.StatusBadRequest, "invalid_request", "date must be written as YYYY-MM-DD")
 		return
 	}

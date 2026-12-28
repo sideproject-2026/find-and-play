@@ -85,8 +85,8 @@ export default function HomePage() {
             Find a pickleball court in Metro Manila
           </h1>
           <p className="mt-4 mb-8 max-w-md text-lg">
-            Compare open hours, rates and amenities, then contact the venue to
-            book.
+            Compare open hours, rates and amenities, then book your slots. You pay
+            the venue directly.
           </p>
           <SearchForm />
         </div>

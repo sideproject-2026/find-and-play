@@ -90,6 +90,7 @@ type SlotHour struct {
 // CourtSlots has one status for each of Availability.Hours, in the same order:
 // free, past or unavailable.
 type CourtSlots struct {
+	ID      int64    `json:"id"`
 	Name    string   `json:"name"`
 	Setting string   `json:"setting"`
 	Slots   []string `json:"slots"`

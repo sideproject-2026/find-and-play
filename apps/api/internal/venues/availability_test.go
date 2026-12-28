@@ -19,9 +19,9 @@ func TestStartedSlotsArePast(t *testing.T) {
 		elapsed float64
 		want    []string
 	}{
-		{15 + 20.0/60, []string{slotPast, slotPast, slotFree, slotFree}},
-		{15, []string{slotPast, slotPast, slotFree, slotFree}},
-		{-10, []string{slotFree, slotFree, slotFree, slotFree}},
+		{15 + 20.0/60, []string{SlotPast, SlotPast, SlotFree, SlotFree}},
+		{15, []string{SlotPast, SlotPast, SlotFree, SlotFree}},
+		{-10, []string{SlotFree, SlotFree, SlotFree, SlotFree}},
 	} {
 		got := courtSlots(courts, hoursFrom(14, 18), nil, tc.elapsed)[0].Slots
 		if !slices.Equal(got, tc.want) {
@@ -32,7 +32,7 @@ func TestStartedSlotsArePast(t *testing.T) {
 
 func TestClosures(t *testing.T) {
 	courts := []courtRow{{ID: 1}, {ID: 2}}
-	const f, u = slotFree, slotUnavailable
+	const f, u = SlotFree, SlotUnavailable
 	for name, tc := range map[string]struct {
 		closure      closure
 		first, other []string

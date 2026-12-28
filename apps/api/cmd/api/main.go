@@ -21,6 +21,7 @@ import (
 	"github.com/clerk/clerk-sdk-go/v2/user"
 
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/auth"
+	"github.com/sideproject-2026/find-and-play/apps/api/internal/bookings"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/config"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/db"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/players"
@@ -103,14 +104,20 @@ func routes(pool *sql.DB, clerkCfg *clerk.ClientConfig, webOrigin string) http.H
 		}
 		web.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	venues.NewHandler(venues.NewStore(pool)).Register(mux)
+	venueStore := venues.NewStore(pool)
+	venues.NewHandler(venueStore).Register(mux)
 	if clerkCfg != nil {
-		players.NewHandler(players.NewStore(pool), user.NewClient(clerkCfg)).
-			Register(mux, auth.Require(clerkCfg, webOrigin))
+		requireAuth := auth.Require(clerkCfg, webOrigin)
+		accounts := players.NewHandler(players.NewStore(pool), user.NewClient(clerkCfg))
+		accounts.Register(mux, requireAuth)
+		bookings.NewHandler(bookings.NewStore(pool, venueStore), accounts.Sync).Register(mux, requireAuth)
 	} else {
-		mux.HandleFunc("/v1/me", func(w http.ResponseWriter, _ *http.Request) {
+		off := func(w http.ResponseWriter, _ *http.Request) {
 			web.Error(w, http.StatusServiceUnavailable, "sign_in_unavailable", "Accounts are not set up on this server.")
-		})
+		}
+		for _, path := range []string{"/v1/me", "/v1/me/", "/v1/bookings", "/v1/bookings/"} {
+			mux.HandleFunc(path, off)
+		}
 	}
 	return web.Middleware(mux)
 }

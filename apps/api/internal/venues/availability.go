@@ -14,9 +14,9 @@ const bookingDays = 14
 const dateFormat = "2006-01-02"
 
 const (
-	slotFree        = "free"
-	slotPast        = "past"
-	slotUnavailable = "unavailable"
+	SlotFree        = "free"
+	SlotPast        = "past"
+	SlotUnavailable = "unavailable"
 )
 
 // DateRangeError means the date is outside the days that can be booked.
@@ -26,8 +26,9 @@ func (e DateRangeError) Error() string {
 	return fmt.Sprintf("date must be from %s to %s", e.First, e.Last)
 }
 
-// closure is a block on one court, or on every court when CourtID is null, and
-// for the whole day when StartHour is null.
+// closure is a time that cannot be booked, because of a block or a booking. It is
+// on one court, or on every court when CourtID is null, and for the whole day when
+// StartHour is null.
 type closure struct {
 	CourtID            sql.NullInt64
 	StartHour, EndHour sql.NullInt64
@@ -105,6 +106,22 @@ func (s *Store) Availability(ctx context.Context, slug, date string) (Availabili
 		return a, fmt.Errorf("load closures: %w", err)
 	}
 
+	// Slots in a booking or a running hold close their hour like a block does. They
+	// are matched by real time, because 1 AM can belong to two dates.
+	taken, err := collect(ctx, s.db, func(r *sql.Rows, c *closure) error {
+		return r.Scan(&c.CourtID, &c.StartHour, &c.EndHour)
+	}, `SELECT court_id, hour, hour + 1 FROM (
+			SELECT s.court_id, (extract(epoch FROM (s.starts_at AT TIME ZONE 'Asia/Manila') - $2::date) / 3600)::int AS hour
+			FROM booking_slots s JOIN bookings b ON b.id = s.booking_id
+			WHERE b.venue_id = $1 AND s.is_active
+			  AND b.date BETWEEN $2::date - 1 AND $2::date + 1
+			  AND (b.status = 'confirmed' OR b.hold_expires_at > now())
+		) x`, id, date)
+	if err != nil {
+		return a, fmt.Errorf("load bookings: %w", err)
+	}
+	closures = append(closures, taken...)
+
 	a.Hours = slotHours(hours, rates)
 	a.Courts = courtSlots(courts, a.Hours, closures, elapsed)
 	return a, nil
@@ -133,17 +150,17 @@ func slotHours(hours []Hours, rates []Rate) []SlotHour {
 func courtSlots(courts []courtRow, hours []SlotHour, closures []closure, elapsed float64) []CourtSlots {
 	out := []CourtSlots{}
 	for _, c := range courts {
-		row := CourtSlots{Name: c.Name, Setting: c.Setting, Slots: []string{}}
+		row := CourtSlots{ID: c.ID, Name: c.Name, Setting: c.Setting, Slots: []string{}}
 		for _, h := range hours {
-			status := slotFree
+			status := SlotFree
 			for _, x := range closures {
 				if x.covers(c.ID, h.Hour) {
-					status = slotUnavailable
+					status = SlotUnavailable
 				}
 			}
 			// A slot can be booked only before it starts (BR-05).
 			if float64(h.Hour) <= elapsed {
-				status = slotPast
+				status = SlotPast
 			}
 			row.Slots = append(row.Slots, status)
 		}
@@ -159,8 +176,8 @@ func (c closure) covers(courtID int64, hour int) bool {
 	return !c.StartHour.Valid || c.StartHour.Int64 <= int64(hour) && int64(hour) < c.EndHour.Int64
 }
 
-// validDate accepts an empty date or a real one written as YYYY-MM-DD.
-func validDate(s string) bool {
+// ValidDate accepts an empty date or a real one written as YYYY-MM-DD.
+func ValidDate(s string) bool {
 	if s == "" {
 		return true
 	}

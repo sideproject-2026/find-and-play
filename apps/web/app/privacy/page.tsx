@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Who sees it</h2>
       <ul>
-        <li>A venue sees your name and mobile number only when you book with it.</li>
+        <li>A venue sees your name and mobile number only when you book with it. We keep past bookings after you delete your account, without your details.</li>
         <li>
           Clerk, the service that runs our sign-in, stores your sign-in details and may
           keep them outside the Philippines.
