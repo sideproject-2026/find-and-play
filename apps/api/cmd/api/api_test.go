@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,8 +16,14 @@ import (
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/venues"
 )
 
-// newAPI needs a throwaway database: it wipes every venue before seeding.
 func newAPI(t *testing.T) http.Handler {
+	t.Helper()
+	return routes(testDB(t), nil, "")
+}
+
+// testDB needs a throwaway database: it wipes every venue and player, then loads
+// the sample venues.
+func testDB(t *testing.T) *sql.DB {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -37,7 +44,7 @@ func newAPI(t *testing.T) http.Handler {
 	if _, err := db.Migrate(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(`DELETE FROM venues`); err != nil {
+	if _, err := pool.Exec(`DELETE FROM venues; DELETE FROM players`); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open("../../../../data/venues.csv")
@@ -48,7 +55,7 @@ func newAPI(t *testing.T) http.Handler {
 	if _, err := seed.Load(t.Context(), pool, f); err != nil {
 		t.Fatal(err)
 	}
-	return routes(pool)
+	return pool
 }
 
 func get(t *testing.T, h http.Handler, path string, wantStatus int, into any) {

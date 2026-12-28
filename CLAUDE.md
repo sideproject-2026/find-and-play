@@ -1,8 +1,8 @@
 # Find and Play
 
 Pickleball court finder for Metro Manila: a Go API (`apps/api`) over PostgreSQL
-with PostGIS, and a Next.js website (`apps/web`) that reads from it. Read-only
-discovery so far; `README.md` has setup, the endpoint list and what is not built.
+with PostGIS, and a Next.js website (`apps/web`) that reads from it. Discovery
+and player accounts so far; `README.md` has setup, the endpoint list and what is not built.
 
 ## Commands
 
@@ -30,7 +30,7 @@ CI runs these same checks (`gofmt` must list nothing, Go tests use `-race`).
 
 - **API tests skip silently unless `TEST_DATABASE_URL` is set**, so a passing
   `go test` may have tested nothing. README has the one-time database setup.
-- The tests delete every venue, so the database name must end in `_test`.
+- The tests delete every venue and player, so the database name must end in `_test`.
 - They assert counts from `data/venues.csv` (3 approved in Pasig, 10 approved in
   total). Changing the seed file means updating `cmd/api/api_test.go`.
 
@@ -47,6 +47,9 @@ CI runs these same checks (`gofmt` must list nothing, Go tests use `-race`).
 - Migrations are embedded from `internal/db/migrations`. Never edit a merged one;
   add the next number.
 - Settings are real environment variables. The API does not read `.env` files.
+- Private endpoints go through `auth.Require` and take the player from
+  `auth.UserID`, never from the request (`docs/decisions/0002-sign-in.md`). They
+  return 503 when a local API has no `CLERK_SECRET_KEY`.
 
 ## Website
 
@@ -56,6 +59,8 @@ CI runs these same checks (`gofmt` must list nothing, Go tests use `-race`).
   `searchParams` go inside `<Suspense>`, as the existing pages do.
 - All API calls go through `lib/api.ts`. Its types mirror
   `apps/api/internal/venues/model.go` by hand, so **change both together**.
+- Sign-in is Clerk. `proxy.ts` protects nothing: every private page and server
+  action calls `auth()` itself and passes the session token to `lib/api.ts`.
 - `pnpm test` runs on Node's own test runner: files are `lib/*.test.ts`, import
   with the `.ts` extension, and cannot use the `@/` alias.
 - Tailwind 4 has no config file. Use the color tokens in `app/globals.css`

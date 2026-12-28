@@ -37,7 +37,35 @@ pnpm install
 pnpm dev
 ```
 
-No settings are needed locally. `.env.example` lists what a deployed copy needs.
+`.env.example` lists every setting. Locally only the Clerk keys are needed.
+
+### Sign-in keys
+
+Accounts use [Clerk](https://clerk.com). The website needs its keys to start. Ask
+for access to the "Find and Play" app in Clerk, then save the development keys to
+`apps/web/.env.local`, which Git ignores:
+
+```sh
+cd apps/web
+npx clerk@latest auth login
+npx clerk@latest link
+npx clerk@latest env pull --file .env.local
+```
+
+The API does not read that file. Without `CLERK_SECRET_KEY` it still serves venues,
+but accounts are switched off. To switch them on, from `apps/api`:
+
+```sh
+export CLERK_SECRET_KEY="$(sed -n 's/^CLERK_SECRET_KEY=//p' ../web/.env.local)"
+go run ./cmd/api serve
+```
+
+In PowerShell:
+
+```powershell
+$env:CLERK_SECRET_KEY = (Select-String '^CLERK_SECRET_KEY=(.*)' ../web/.env.local).Matches[0].Groups[1].Value
+go run ./cmd/api serve
+```
 
 ## Tests
 
@@ -67,6 +95,12 @@ pnpm test
 | `GET /v1/venues` | Search: `city`, `q`, `setting` (`indoor` or `outdoor`), `maxPrice`, `sort` (`name` or `courts`), `page`, `pageSize` |
 | `GET /v1/venues/{slug}` | Venue profile |
 | `GET /v1/venues/{slug}/availability` | Hourly slots of each court on `date` (`YYYY-MM-DD`), from today to 14 days ahead |
+| `GET /v1/me` | The signed-in player: `name`, `email`, `mobileNumber` |
+| `PUT /v1/me` | Saves `name` and `mobileNumber` (Philippine numbers only) |
+| `DELETE /v1/me` | Deletes the player's data and sign-in |
+
+The `/v1/me` endpoints need `Authorization: Bearer <Clerk session token>` and
+return 401 without a valid one.
 
 Only approved venues are ever returned. Prices are whole pesos per court per
 hour. Hours above 24 are past midnight, so 26 is 2 AM. Errors look like
@@ -75,4 +109,4 @@ hour. Hours above 24 are past midnight, so 26 is 2 AM. Errors look like
 ## Not built yet
 
 Day, time and amenity filters, photo uploads, the owner portal, admin review,
-sign-in, booking and payments.
+booking and payments. The terms and privacy pages are drafts.
