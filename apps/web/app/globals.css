@@ -2,27 +2,22 @@
 
 /* Placeholder tokens until FP-005 sets the real palette and type. */
 :root {
-  --page: #f4f8fb;
+  color-scheme: light;
+  --page: #f7f7f7;
   --surface: #ffffff;
   --ink: #0d2436;
   --muted: #4d6475;
-  --line: #d3e0ea;
+  --line: #dcdfe2;
   --court: #0b5c93;
   --accent: #f28c28;
   --accent-ink: #2b1500;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #08161f;
-    --surface: #10232f;
-    --ink: #e8f1f7;
-    --muted: #9db3c2;
-    --line: #234052;
-  }
+  --outdoor: #2c7351;
+  --now: #d92d3a;
 }
 
 @theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -31,6 +26,16 @@
   --color-court: var(--court);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-outdoor: var(--outdoor);
+  --color-now: var(--now);
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading), var(--font-body), sans-serif;
+  }
 }
 
 body {

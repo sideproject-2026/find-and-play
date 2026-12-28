@@ -4,6 +4,16 @@ import { cache } from "react";
 export type City = { slug: string; name: string; venueCount: number };
 export type Setting = "indoor" | "outdoor";
 
+export type Photo = {
+  key: string;
+  width: number;
+  height: number;
+  /** Describes the photo, so it is also the alt text. */
+  caption: string;
+  credit: string;
+  sourceUrl: string;
+};
+
 export type VenueSummary = {
   slug: string;
   name: string;
@@ -13,6 +23,7 @@ export type VenueSummary = {
   settings: Setting[];
   minPricePhp: number | null;
   maxPricePhp: number | null;
+  coverPhoto: Photo | null;
 };
 
 export type SearchResult = {
@@ -61,16 +72,34 @@ export type VenueProfile = {
     value: string;
     label: string;
   }[];
+  photos: Photo[];
+};
+
+/** Photos are served from public/photos until photo storage is chosen. */
+export function photoUrl(photo: Photo): string {
+  return `/photos/${photo.key}`;
+}
+
+export type SlotStatus = "free" | "past" | "unavailable";
+
+export type Availability = {
+  date: string;
+  firstDate: string;
+  lastDate: string;
+  /** Empty when the venue is closed that day. */
+  hours: { hour: number; band: Rate["band"] | null; pricePhp: number | null }[];
+  /** `slots` has one status for each entry in `hours`, in the same order. */
+  courts: { name: string; setting: Setting; slots: SlotStatus[] }[];
 };
 
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
-/** Returns null on 404 and throws on any other failure. */
-async function get<T>(path: string): Promise<T | null> {
+/** Returns null on 404, or another status in `missing`, and throws on any other failure. */
+async function get<T>(path: string, missing = [404]): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     signal: AbortSignal.timeout(10_000),
   });
-  if (res.status === 404) return null;
+  if (missing.includes(res.status)) return null;
   if (!res.ok) throw new Error(`API ${path} returned ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -84,11 +113,22 @@ export async function searchVenues(params: {
   city: string;
   q: string;
   page: number;
+  /** Venues with at least one court of this kind. */
+  setting?: Setting | "";
+  /** Venues with a current rate at or below this many pesos. */
+  maxPrice?: number | null;
+  pageSize?: number;
+  /** "courts" puts the venues with the most courts first. */
+  sort?: "name" | "courts";
 }): Promise<SearchResult> {
   const query = new URLSearchParams({
     city: params.city,
     q: params.q,
     page: String(params.page),
+    ...(params.setting && { setting: params.setting }),
+    ...(params.maxPrice && { maxPrice: String(params.maxPrice) }),
+    ...(params.pageSize && { pageSize: String(params.pageSize) }),
+    ...(params.sort && { sort: params.sort }),
   });
   const res = await get<SearchResult>(`/v1/venues?${query}`);
   if (!res) throw new Error("API has no venue search");
@@ -98,3 +138,12 @@ export async function searchVenues(params: {
 export const getVenue = cache((slug: string) =>
   get<VenueProfile>(`/v1/venues/${encodeURIComponent(slug)}`),
 );
+
+/** Today when no date is given. Null when the venue or the date cannot be shown. */
+export function getAvailability(slug: string, date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : "";
+  return get<Availability>(
+    `/v1/venues/${encodeURIComponent(slug)}/availability${query}`,
+    [400, 404],
+  );
+}

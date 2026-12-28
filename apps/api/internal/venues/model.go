@@ -13,6 +13,17 @@ type Amenity struct {
 	Label string `json:"label"`
 }
 
+// Photo is an image of a venue. Key is its path in photo storage, and Caption
+// describes it for people who cannot see it.
+type Photo struct {
+	Key       string `json:"key"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Caption   string `json:"caption"`
+	Credit    string `json:"credit"`
+	SourceURL string `json:"sourceUrl"`
+}
+
 // Summary is one search result. Prices are whole pesos per court per hour, and
 // null when the venue has no rate in effect.
 type Summary struct {
@@ -24,11 +35,15 @@ type Summary struct {
 	Settings    []string `json:"settings"`
 	MinPricePHP *int     `json:"minPricePhp"`
 	MaxPricePHP *int     `json:"maxPricePhp"`
+	CoverPhoto  *Photo   `json:"coverPhoto"` // null when the venue has none
 }
 
 type SearchParams struct {
 	City     string
 	Query    string
+	Setting  string // "indoor", "outdoor" or "" for both
+	MaxPrice int    // whole pesos per court per hour, 0 for any
+	Sort     string // "name" or "courts"
 	Page     int
 	PageSize int
 }
@@ -64,6 +79,32 @@ type Rate struct {
 	PricePHP  int    `json:"pricePhp"`
 }
 
+// SlotHour is the start of a one-hour slot. Band and price are null when no rate
+// covers it.
+type SlotHour struct {
+	Hour     int     `json:"hour"`
+	Band     *string `json:"band"`
+	PricePHP *int    `json:"pricePhp"`
+}
+
+// CourtSlots has one status for each of Availability.Hours, in the same order:
+// free, past or unavailable.
+type CourtSlots struct {
+	Name    string   `json:"name"`
+	Setting string   `json:"setting"`
+	Slots   []string `json:"slots"`
+}
+
+// Availability is one date at a venue. FirstDate and LastDate are the days that
+// can be asked for. Hours is empty when the venue is closed.
+type Availability struct {
+	Date      string       `json:"date"`
+	FirstDate string       `json:"firstDate"`
+	LastDate  string       `json:"lastDate"`
+	Hours     []SlotHour   `json:"hours"`
+	Courts    []CourtSlots `json:"courts"`
+}
+
 type Channel struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
@@ -86,4 +127,5 @@ type Profile struct {
 	Rates       []Rate    `json:"rates"`
 	Amenities   []Amenity `json:"amenities"`
 	Channels    []Channel `json:"channels"`
+	Photos      []Photo   `json:"photos"` // cover first
 }

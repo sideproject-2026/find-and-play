@@ -31,32 +31,56 @@ func (s *Store) Amenities(ctx context.Context) ([]Amenity, error) {
 	return collect(ctx, s.db, scanAmenity, `SELECT code, label FROM amenities ORDER BY label`)
 }
 
-// Search matches the query against the venue name and its city name.
+// orderBy holds the allowed sort orders. Each ends in a unique column, so paging
+// never repeats or skips a venue.
+var orderBy = map[string]string{
+	"name": `v.name, v.id`,
+	"courts": `(SELECT count(*) FROM courts k WHERE k.venue_id = v.id AND k.is_active) DESC,
+		v.name, v.id`,
+}
+
+// Search matches the query against the venue name and its city name. A venue
+// matches a setting when it has at least one active court of that kind (AC-03),
+// and a maximum price when any rate in effect is at or below it.
 func (s *Store) Search(ctx context.Context, p SearchParams) (SearchResult, error) {
 	res := SearchResult{Page: p.Page, PageSize: p.PageSize}
 	const from = ` FROM venues v JOIN cities c ON c.id = v.city_id
+		LEFT JOIN venue_photos p ON p.venue_id = v.id AND p.is_cover
 		WHERE v.status = 'approved'
 		  AND ($1 = '' OR c.slug = $1)
-		  AND ($2 = '' OR v.name ILIKE $2 OR c.name ILIKE $2)`
+		  AND ($2 = '' OR v.name ILIKE $2 OR c.name ILIKE $2)
+		  AND ($3 = '' OR EXISTS (SELECT 1 FROM courts k
+			WHERE k.venue_id = v.id AND k.is_active AND k.setting = $3))
+		  AND ($4 = 0 OR EXISTS (SELECT 1 FROM rate_rules r
+			WHERE r.venue_id = v.id AND r.price_php <= $4 AND ` + rateInEffect + `))`
 	pattern := ""
 	if p.Query != "" {
 		pattern = "%" + escapeLike(p.Query) + "%"
 	}
 
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+from, p.City, pattern).Scan(&res.Total); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+from, p.City, pattern, p.Setting, p.MaxPrice).Scan(&res.Total); err != nil {
 		return res, fmt.Errorf("count venues: %w", err)
 	}
 
 	items, err := collect(ctx, s.db, func(r *sql.Rows, v *Summary) error {
-		return r.Scan(&v.Slug, &v.Name, &v.City, &v.Barangay, &v.CourtsCount,
-			pq.Array(&v.Settings), &v.MinPricePHP, &v.MaxPricePHP)
+		var hasPhoto bool
+		var photo Photo
+		err := r.Scan(&v.Slug, &v.Name, &v.City, &v.Barangay, &v.CourtsCount,
+			pq.Array(&v.Settings), &v.MinPricePHP, &v.MaxPricePHP,
+			&hasPhoto, &photo.Key, &photo.Width, &photo.Height, &photo.Caption, &photo.Credit, &photo.SourceURL)
+		if hasPhoto {
+			v.CoverPhoto = &photo
+		}
+		return err
 	}, `SELECT v.slug, v.name, c.name, v.barangay,
 		(SELECT count(*) FROM courts k WHERE k.venue_id = v.id AND k.is_active),
 		ARRAY(SELECT DISTINCT k.setting FROM courts k WHERE k.venue_id = v.id AND k.is_active ORDER BY 1),
 		(SELECT min(price_php) FROM rate_rules r WHERE r.venue_id = v.id AND `+rateInEffect+`),
-		(SELECT max(price_php) FROM rate_rules r WHERE r.venue_id = v.id AND `+rateInEffect+`)`+
-		from+` ORDER BY v.name, v.id LIMIT $3 OFFSET $4`,
-		p.City, pattern, p.PageSize, (p.Page-1)*p.PageSize)
+		(SELECT max(price_php) FROM rate_rules r WHERE r.venue_id = v.id AND `+rateInEffect+`),
+		p.id IS NOT NULL, coalesce(p.storage_key, ''), coalesce(p.width, 0), coalesce(p.height, 0),
+		coalesce(p.caption, ''), coalesce(p.credit, ''), coalesce(p.source_url, '')`+
+		from+` ORDER BY `+orderBy[p.Sort]+` LIMIT $5 OFFSET $6`,
+		p.City, pattern, p.Setting, p.MaxPrice, p.PageSize, (p.Page-1)*p.PageSize)
 	if err != nil {
 		return res, fmt.Errorf("search venues: %w", err)
 	}
@@ -112,6 +136,12 @@ func (s *Store) Profile(ctx context.Context, slug string) (Profile, error) {
 	}, `SELECT kind, value, label FROM booking_channels
 		WHERE venue_id = $1 ORDER BY sort_order, id`, id); err != nil {
 		return p, fmt.Errorf("load booking channels: %w", err)
+	}
+	if p.Photos, err = collect(ctx, s.db, func(r *sql.Rows, x *Photo) error {
+		return r.Scan(&x.Key, &x.Width, &x.Height, &x.Caption, &x.Credit, &x.SourceURL)
+	}, `SELECT storage_key, width, height, caption, credit, source_url FROM venue_photos
+		WHERE venue_id = $1 ORDER BY is_cover DESC, sort_order, id`, id); err != nil {
+		return p, fmt.Errorf("load photos: %w", err)
 	}
 	return p, nil
 }

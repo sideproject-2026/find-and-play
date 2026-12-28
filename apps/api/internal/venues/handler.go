@@ -17,6 +17,7 @@ const (
 	maxPageSize     = 50
 	maxPage         = 1000
 	maxQueryLength  = 100
+	maxPricePHP     = 100000
 )
 
 type Handler struct{ store *Store }
@@ -28,6 +29,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/amenities", h.amenities)
 	mux.HandleFunc("GET /v1/venues", h.search)
 	mux.HandleFunc("GET /v1/venues/{slug}", h.profile)
+	mux.HandleFunc("GET /v1/venues/{slug}/availability", h.availability)
 }
 
 func (h *Handler) cities(w http.ResponseWriter, r *http.Request) {
@@ -75,10 +77,41 @@ func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 	web.JSON(w, http.StatusOK, p)
 }
 
+func (h *Handler) availability(w http.ResponseWriter, r *http.Request) {
+	date := r.URL.Query().Get("date")
+	if !validDate(date) {
+		web.Error(w, http.StatusBadRequest, "invalid_request", "date must be written as YYYY-MM-DD")
+		return
+	}
+	a, err := h.store.Availability(r.Context(), r.PathValue("slug"), date)
+	var outside DateRangeError
+	switch {
+	case errors.Is(err, ErrNotFound):
+		web.Error(w, http.StatusNotFound, "venue_not_found", "This venue is not listed.")
+	case errors.As(err, &outside):
+		web.Error(w, http.StatusBadRequest, "date_out_of_range", outside.Error())
+	case err != nil:
+		web.Internal(w, r, err)
+	default:
+		web.JSON(w, http.StatusOK, a)
+	}
+}
+
 func parseSearch(q url.Values) (SearchParams, error) {
 	p := SearchParams{
-		City:  strings.ToLower(strings.TrimSpace(q.Get("city"))),
-		Query: strings.TrimSpace(q.Get("q")),
+		City:    strings.ToLower(strings.TrimSpace(q.Get("city"))),
+		Query:   strings.TrimSpace(q.Get("q")),
+		Setting: q.Get("setting"),
+		Sort:    q.Get("sort"),
+	}
+	if p.Setting != "" && p.Setting != "indoor" && p.Setting != "outdoor" {
+		return p, errors.New("setting must be indoor or outdoor")
+	}
+	if p.Sort == "" {
+		p.Sort = "name"
+	}
+	if _, ok := orderBy[p.Sort]; !ok {
+		return p, errors.New("sort must be name or courts")
 	}
 	// PostgreSQL rejects both of these, so catch them here as a bad request.
 	for _, s := range []string{p.City, p.Query} {
@@ -90,6 +123,9 @@ func parseSearch(q url.Values) (SearchParams, error) {
 		return p, fmt.Errorf("q must be at most %d characters", maxQueryLength)
 	}
 	var err error
+	if p.MaxPrice, err = intParam(q, "maxPrice", 0, maxPricePHP); err != nil {
+		return p, err
+	}
 	if p.Page, err = intParam(q, "page", 1, maxPage); err != nil {
 		return p, err
 	}
