@@ -45,9 +45,7 @@ async function Account() {
   return (
     <div className="mt-4 max-w-md">
       <p className="mb-6 text-muted">
-        {player.mobileNumber
-          ? "The venue sees your name and mobile number when you book a court."
-          : "Add your name and mobile number. The venue sees them when you book a court."}
+        When you book a court, the venue sees your name and mobile number.
       </p>
       <DetailsForm
         email={player.email}
