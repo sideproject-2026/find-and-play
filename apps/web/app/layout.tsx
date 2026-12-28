@@ -1,6 +1,23 @@
 import type { Metadata } from "next";
+import { Sofia_Sans, Sofia_Sans_Condensed } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+import { Logo } from "@/components/logo";
+import { MainNav, NavLinks } from "@/components/main-nav";
 import "./globals.css";
+
+// Sofia Sans has no peso sign. Without Next's Arial-based fallback, that sign comes
+// from the system font listed in globals.css, which draws it clearly.
+const body = Sofia_Sans({
+  subsets: ["latin"],
+  adjustFontFallback: false,
+  variable: "--font-body",
+});
+const display = Sofia_Sans_Condensed({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-heading",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -13,16 +30,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${body.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4">
-            <Link href="/" className="py-3 text-lg font-bold">
-              Find and Play
+          <div className="mx-auto flex max-w-5xl flex-col px-4 sm:flex-row sm:items-center sm:justify-between">
+            <Link href="/" className="self-start pt-3 pb-1 sm:py-3">
+              <Logo />
             </Link>
-            <Link href="/courts" className="py-3 font-medium">
-              All courts
-            </Link>
+            <nav aria-label="Main">
+              <Suspense fallback={<NavLinks />}>
+                <MainNav />
+              </Suspense>
+            </nav>
           </div>
         </header>
         <main className="flex-1">{children}</main>

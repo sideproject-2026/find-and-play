@@ -17,6 +17,7 @@ const (
 	maxPageSize     = 50
 	maxPage         = 1000
 	maxQueryLength  = 100
+	maxPricePHP     = 100000
 )
 
 type Handler struct{ store *Store }
@@ -77,8 +78,19 @@ func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 
 func parseSearch(q url.Values) (SearchParams, error) {
 	p := SearchParams{
-		City:  strings.ToLower(strings.TrimSpace(q.Get("city"))),
-		Query: strings.TrimSpace(q.Get("q")),
+		City:    strings.ToLower(strings.TrimSpace(q.Get("city"))),
+		Query:   strings.TrimSpace(q.Get("q")),
+		Setting: q.Get("setting"),
+		Sort:    q.Get("sort"),
+	}
+	if p.Setting != "" && p.Setting != "indoor" && p.Setting != "outdoor" {
+		return p, errors.New("setting must be indoor or outdoor")
+	}
+	if p.Sort == "" {
+		p.Sort = "name"
+	}
+	if _, ok := orderBy[p.Sort]; !ok {
+		return p, errors.New("sort must be name or courts")
 	}
 	// PostgreSQL rejects both of these, so catch them here as a bad request.
 	for _, s := range []string{p.City, p.Query} {
@@ -90,6 +102,9 @@ func parseSearch(q url.Values) (SearchParams, error) {
 		return p, fmt.Errorf("q must be at most %d characters", maxQueryLength)
 	}
 	var err error
+	if p.MaxPrice, err = intParam(q, "maxPrice", 0, maxPricePHP); err != nil {
+		return p, err
+	}
 	if p.Page, err = intParam(q, "page", 1, maxPage); err != nil {
 		return p, err
 	}

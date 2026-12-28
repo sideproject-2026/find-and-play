@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,9 +107,67 @@ func TestPagingCoversEveryVenueOnce(t *testing.T) {
 	}
 }
 
+// AC-03: a venue with both kinds of court matches either setting.
+func TestSearchFilters(t *testing.T) {
+	api := newAPI(t)
+	for query, want := range map[string][]string{
+		"city=pasig&setting=indoor":  {"sample-pasig-indoor", "sample-pasig-hub"},
+		"city=pasig&setting=outdoor": {"sample-pasig-hub", "sample-pasig-riverside"},
+		// The cheapest rate counts, and the limit itself is included.
+		"city=pasig&maxPrice=350":                {"sample-pasig-riverside"},
+		"city=pasig&maxPrice=349":                {},
+		"city=pasig&setting=indoor&maxPrice=450": {"sample-pasig-hub"},
+	} {
+		var res venues.SearchResult
+		get(t, api, "/v1/venues?"+query, http.StatusOK, &res)
+		got := []string{}
+		for _, v := range res.Items {
+			got = append(got, v.Slug)
+		}
+		if !slices.Equal(got, want) || res.Total != len(want) {
+			t.Errorf("%s: got %v (total %d), want %v", query, got, res.Total, want)
+		}
+	}
+}
+
+// The seed gives every approved venue one credited photo.
+func TestVenuesHavePhotos(t *testing.T) {
+	api := newAPI(t)
+	var res venues.SearchResult
+	get(t, api, "/v1/venues", http.StatusOK, &res)
+	for _, v := range res.Items {
+		if v.CoverPhoto == nil || v.CoverPhoto.Key == "" || v.CoverPhoto.Credit == "" {
+			t.Errorf("%s: cover photo %+v", v.Slug, v.CoverPhoto)
+			continue
+		}
+		if _, err := os.Stat("../../../web/public/photos/" + v.CoverPhoto.Key); err != nil {
+			t.Error(err)
+		}
+	}
+	var p venues.Profile
+	get(t, api, "/v1/venues/sample-pasig-hub", http.StatusOK, &p)
+	if len(p.Photos) != 1 || p.Photos[0].Width == 0 {
+		t.Errorf("photos = %+v", p.Photos)
+	}
+}
+
+func TestSortByCourtsPutsLargestFirst(t *testing.T) {
+	api := newAPI(t)
+	var res venues.SearchResult
+	get(t, api, "/v1/venues?sort=courts", http.StatusOK, &res)
+	if len(res.Items) != 10 || res.Items[0].Slug != "sample-quezon-city-club" {
+		t.Fatalf("got %d venues, first %+v", len(res.Items), res.Items[0])
+	}
+	for i := 1; i < len(res.Items); i++ {
+		if res.Items[i].CourtsCount > res.Items[i-1].CourtsCount {
+			t.Errorf("%s is out of order", res.Items[i].Slug)
+		}
+	}
+}
+
 func TestInvalidSearchIsRefused(t *testing.T) {
 	api := newAPI(t)
-	for _, q := range []string{"page=0", "page=x", "pageSize=51", "q=%00", "q=" + strings.Repeat("a", 101)} {
+	for _, q := range []string{"page=0", "page=x", "pageSize=51", "sort=price", "setting=roof", "maxPrice=0", "maxPrice=x", "q=%00", "q=" + strings.Repeat("a", 101)} {
 		get(t, api, "/v1/venues?"+q, http.StatusBadRequest, nil)
 	}
 }

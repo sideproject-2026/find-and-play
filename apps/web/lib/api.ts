@@ -4,6 +4,16 @@ import { cache } from "react";
 export type City = { slug: string; name: string; venueCount: number };
 export type Setting = "indoor" | "outdoor";
 
+export type Photo = {
+  key: string;
+  width: number;
+  height: number;
+  /** Describes the photo, so it is also the alt text. */
+  caption: string;
+  credit: string;
+  sourceUrl: string;
+};
+
 export type VenueSummary = {
   slug: string;
   name: string;
@@ -13,6 +23,7 @@ export type VenueSummary = {
   settings: Setting[];
   minPricePhp: number | null;
   maxPricePhp: number | null;
+  coverPhoto: Photo | null;
 };
 
 export type SearchResult = {
@@ -61,7 +72,13 @@ export type VenueProfile = {
     value: string;
     label: string;
   }[];
+  photos: Photo[];
 };
+
+/** Photos are served from public/photos until photo storage is chosen. */
+export function photoUrl(photo: Photo): string {
+  return `/photos/${photo.key}`;
+}
 
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
@@ -84,11 +101,22 @@ export async function searchVenues(params: {
   city: string;
   q: string;
   page: number;
+  /** Venues with at least one court of this kind. */
+  setting?: Setting | "";
+  /** Venues with a current rate at or below this many pesos. */
+  maxPrice?: number | null;
+  pageSize?: number;
+  /** "courts" puts the venues with the most courts first. */
+  sort?: "name" | "courts";
 }): Promise<SearchResult> {
   const query = new URLSearchParams({
     city: params.city,
     q: params.q,
     page: String(params.page),
+    ...(params.setting && { setting: params.setting }),
+    ...(params.maxPrice && { maxPrice: String(params.maxPrice) }),
+    ...(params.pageSize && { pageSize: String(params.pageSize) }),
+    ...(params.sort && { sort: params.sort }),
   });
   const res = await get<SearchResult>(`/v1/venues?${query}`);
   if (!res) throw new Error("API has no venue search");

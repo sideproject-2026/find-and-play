@@ -16,6 +16,7 @@ var columns = []string{
 	"slug", "name", "description", "address_line", "barangay", "city_slug", "latitude", "longitude",
 	"status", "indoor_courts", "outdoor_courts", "surface", "open_hour", "close_hour",
 	"off_peak_php", "peak_php", "peak_start_hour", "peak_end_hour", "amenities", "website",
+	"photo", "photo_width", "photo_height", "photo_caption", "photo_credit", "photo_source",
 }
 
 // Load replaces each venue in the file, matched by slug, in one transaction.
@@ -123,6 +124,18 @@ func insert(ctx context.Context, tx *sql.Tx, r *row) error {
 	if f["website"] != "" {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO booking_channels (venue_id, kind, value, label)
 			VALUES ($1, 'website', $2, 'Venue website')`, id, f["website"]); err != nil {
+			return err
+		}
+	}
+	if f["photo"] != "" {
+		width, height := r.int("photo_width"), r.int("photo_height")
+		if r.err != nil {
+			return r.err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO venue_photos
+			(venue_id, storage_key, width, height, caption, credit, source_url, is_cover)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
+			id, f["photo"], width, height, f["photo_caption"], f["photo_credit"], f["photo_source"]); err != nil {
 			return err
 		}
 	}

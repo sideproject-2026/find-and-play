@@ -13,6 +13,17 @@ type Amenity struct {
 	Label string `json:"label"`
 }
 
+// Photo is an image of a venue. Key is its path in photo storage, and Caption
+// describes it for people who cannot see it.
+type Photo struct {
+	Key       string `json:"key"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Caption   string `json:"caption"`
+	Credit    string `json:"credit"`
+	SourceURL string `json:"sourceUrl"`
+}
+
 // Summary is one search result. Prices are whole pesos per court per hour, and
 // null when the venue has no rate in effect.
 type Summary struct {
@@ -24,11 +35,15 @@ type Summary struct {
 	Settings    []string `json:"settings"`
 	MinPricePHP *int     `json:"minPricePhp"`
 	MaxPricePHP *int     `json:"maxPricePhp"`
+	CoverPhoto  *Photo   `json:"coverPhoto"` // null when the venue has none
 }
 
 type SearchParams struct {
 	City     string
 	Query    string
+	Setting  string // "indoor", "outdoor" or "" for both
+	MaxPrice int    // whole pesos per court per hour, 0 for any
+	Sort     string // "name" or "courts"
 	Page     int
 	PageSize int
 }
@@ -86,4 +101,5 @@ type Profile struct {
 	Rates       []Rate    `json:"rates"`
 	Amenities   []Amenity `json:"amenities"`
 	Channels    []Channel `json:"channels"`
+	Photos      []Photo   `json:"photos"` // cover first
 }

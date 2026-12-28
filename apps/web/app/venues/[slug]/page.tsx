@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getVenue, type VenueProfile } from "@/lib/api";
+import { getVenue, photoUrl, type VenueProfile } from "@/lib/api";
 import {
   capitalize,
   DAYS,
@@ -49,7 +50,7 @@ async function Venue({ params }: Pick<Props, "params">) {
       >
         All courts in {venue.city}
       </Link>
-      <h1 className="mt-2 text-3xl font-bold text-balance sm:text-4xl">
+      <h1 className="mt-2 text-4xl font-extrabold text-balance sm:text-5xl">
         {venue.name}
       </h1>
       <p className="mt-2 text-muted">
@@ -58,12 +59,33 @@ async function Venue({ params }: Pick<Props, "params">) {
           View map
         </a>
       </p>
+      {venue.photos.map((photo) => (
+        <figure key={photo.key} className="mt-6">
+          <Image
+            src={photoUrl(photo)}
+            alt={photo.caption}
+            width={photo.width}
+            height={photo.height}
+            sizes="(min-width: 1024px) 992px, 100vw"
+            loading="eager"
+            className="aspect-[3/2] w-full rounded-lg object-cover sm:aspect-[2/1]"
+          />
+          {photo.credit && (
+            <figcaption className="mt-2 text-sm text-muted">
+              Photo:{" "}
+              <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline">
+                {photo.credit}
+              </a>
+            </figcaption>
+          )}
+        </figure>
+      ))}
       {venue.description && <p className="mt-4 max-w-prose">{venue.description}</p>}
       <Channels channels={venue.channels} />
 
       <div className="mt-10 grid gap-10 md:grid-cols-2">
         <section>
-          <h2 className="mb-3 text-xl font-bold">Rates per court per hour</h2>
+          <h2 className="mb-3 text-2xl font-bold">Rates per court per hour</h2>
           {venue.rates.length === 0 && <p>Ask the venue for rates.</p>}
           <ul className="divide-y divide-line border-y border-line">
             {venue.rates.map((rate) => (
@@ -81,14 +103,14 @@ async function Venue({ params }: Pick<Props, "params">) {
                     {rate.band === "off_peak" && ", outside peak hours"}
                   </span>
                 </span>
-                <span className="text-xl font-bold">{formatPeso(rate.pricePhp)}</span>
+                <span className="text-2xl font-bold">{formatPeso(rate.pricePhp)}</span>
               </li>
             ))}
           </ul>
         </section>
 
         <section>
-          <h2 className="mb-3 text-xl font-bold">Open hours</h2>
+          <h2 className="mb-3 text-2xl font-bold">Open hours</h2>
           <dl className="divide-y divide-line border-y border-line">
             {venue.hours.map((h) => (
               <div key={h.dayOfWeek} className="flex justify-between py-2">
@@ -108,7 +130,7 @@ async function Venue({ params }: Pick<Props, "params">) {
         </section>
 
         <section>
-          <h2 className="mb-3 text-xl font-bold">Courts</h2>
+          <h2 className="mb-3 text-2xl font-bold">Courts</h2>
           <ul className="divide-y divide-line border-y border-line">
             {venue.courts.map((court) => (
               <li key={court.name} className="py-3">
@@ -130,7 +152,7 @@ async function Venue({ params }: Pick<Props, "params">) {
 
         {venue.amenities.length > 0 && (
           <section>
-            <h2 className="mb-3 text-xl font-bold">Amenities</h2>
+            <h2 className="mb-3 text-2xl font-bold">Amenities</h2>
             <ul className="flex flex-wrap gap-2">
               {venue.amenities.map((a) => (
                 <li key={a.code} className="rounded-md border border-line bg-surface px-3 py-2">
