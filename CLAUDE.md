@@ -59,7 +59,7 @@ CI runs these same checks (`gofmt` must list nothing, Go tests use `-race`).
 - `pnpm test` runs on Node's own test runner: files are `lib/*.test.ts`, import
   with the `.ts` extension, and cannot use the `@/` alias.
 - Tailwind 4 has no config file. Use the color tokens in `app/globals.css`
-  (`bg-surface`, `text-muted`, `border-line`), which also handle dark mode.
+  (`bg-surface`, `text-muted`, `border-line`). The site has one light theme and no dark mode.
 
 ## Domain rules
 
