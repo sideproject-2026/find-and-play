@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/db"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/seed"
@@ -149,6 +150,57 @@ func TestVenuesHavePhotos(t *testing.T) {
 	if len(p.Photos) != 1 || p.Photos[0].Width == 0 {
 		t.Errorf("photos = %+v", p.Photos)
 	}
+}
+
+// AC-06 and AC-20: today to 14 days ahead, and blocked hours are unavailable.
+func TestAvailability(t *testing.T) {
+	api := newAPI(t)
+	const path = "/v1/venues/sample-makati-night-courts/availability"
+	var a venues.Availability
+	get(t, api, path, http.StatusOK, &a)
+	first, err := time.Parse("2006-01-02", a.FirstDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(n int) string { return first.AddDate(0, 0, n).Format("2006-01-02") }
+	if a.Date != day(0) || a.LastDate != day(14) {
+		t.Errorf("date %s, range %s to %s", a.Date, a.FirstDate, a.LastDate)
+	}
+
+	pool, err := db.Open(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(`INSERT INTO venue_closures (venue_id, court_id, date, start_hour, end_hour, reason)
+		SELECT v.id, c.id, $1, 8, 12, 'Private event' FROM venues v JOIN courts c ON c.venue_id = v.id
+		WHERE v.slug = 'sample-makati-night-courts' AND c.name = 'Court 2'`, day(2)); err != nil {
+		t.Fatal(err)
+	}
+	get(t, api, path+"?date="+day(2), http.StatusOK, &a)
+	// Open 8 AM to 2 AM, with peak from 5 PM to midnight.
+	if len(a.Hours) != 18 || len(a.Courts) != 3 || a.Hours[17].Hour != 25 {
+		t.Fatalf("hours %v, courts %d", a.Hours, len(a.Courts))
+	}
+	for i, want := range map[int]int{8: 600, 9: 950, 15: 950, 16: 600} {
+		if got := a.Hours[i].PricePHP; got == nil || *got != want {
+			t.Errorf("price at %d = %v, want %d", a.Hours[i].Hour, got, want)
+		}
+	}
+	for i, status := range a.Courts[1].Slots {
+		want := "free"
+		if i < 4 {
+			want = "unavailable"
+		}
+		if status != want || a.Courts[0].Slots[i] != "free" {
+			t.Errorf("hour %d: court 2 %s, court 1 %s", a.Hours[i].Hour, status, a.Courts[0].Slots[i])
+		}
+	}
+
+	for _, date := range []string{day(-1), day(15), "2026-02-30", "soon"} {
+		get(t, api, path+"?date="+date, http.StatusBadRequest, nil)
+	}
+	get(t, api, "/v1/venues/sample-pasig-pending/availability", http.StatusNotFound, nil)
 }
 
 func TestSortByCourtsPutsLargestFirst(t *testing.T) {

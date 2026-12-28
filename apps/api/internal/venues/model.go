@@ -79,6 +79,32 @@ type Rate struct {
 	PricePHP  int    `json:"pricePhp"`
 }
 
+// SlotHour is the start of a one-hour slot. Band and price are null when no rate
+// covers it.
+type SlotHour struct {
+	Hour     int     `json:"hour"`
+	Band     *string `json:"band"`
+	PricePHP *int    `json:"pricePhp"`
+}
+
+// CourtSlots has one status for each of Availability.Hours, in the same order:
+// free, past or unavailable.
+type CourtSlots struct {
+	Name    string   `json:"name"`
+	Setting string   `json:"setting"`
+	Slots   []string `json:"slots"`
+}
+
+// Availability is one date at a venue. FirstDate and LastDate are the days that
+// can be asked for. Hours is empty when the venue is closed.
+type Availability struct {
+	Date      string       `json:"date"`
+	FirstDate string       `json:"firstDate"`
+	LastDate  string       `json:"lastDate"`
+	Hours     []SlotHour   `json:"hours"`
+	Courts    []CourtSlots `json:"courts"`
+}
+
 type Channel struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Availability } from "@/components/availability";
 import { getVenue, photoUrl, type VenueProfile } from "@/lib/api";
 import {
   capitalize,
@@ -23,17 +24,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function VenuePage({ params }: Props) {
+export default function VenuePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <Suspense fallback={<p className="text-muted">Loading venue…</p>}>
-        <Venue params={params} />
+        <Venue params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Venue({ params }: Pick<Props, "params">) {
+async function Venue({ params, searchParams }: Props) {
   const venue = await getVenue((await params).slug);
   if (!venue) notFound();
 
@@ -82,6 +83,13 @@ async function Venue({ params }: Pick<Props, "params">) {
       ))}
       {venue.description && <p className="mt-4 max-w-prose">{venue.description}</p>}
       <Channels channels={venue.channels} />
+
+      <section className="mt-12">
+        <h2 className="mb-3 text-4xl font-extrabold">Find a free slot</h2>
+        <Suspense fallback={<p className="min-h-96 text-muted">Loading slots…</p>}>
+          <Availability slug={venue.slug} searchParams={searchParams} />
+        </Suspense>
+      </section>
 
       <div className="mt-10 grid gap-10 md:grid-cols-2">
         <section>

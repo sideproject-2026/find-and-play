@@ -29,6 +29,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/amenities", h.amenities)
 	mux.HandleFunc("GET /v1/venues", h.search)
 	mux.HandleFunc("GET /v1/venues/{slug}", h.profile)
+	mux.HandleFunc("GET /v1/venues/{slug}/availability", h.availability)
 }
 
 func (h *Handler) cities(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +75,26 @@ func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.JSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) availability(w http.ResponseWriter, r *http.Request) {
+	date := r.URL.Query().Get("date")
+	if !validDate(date) {
+		web.Error(w, http.StatusBadRequest, "invalid_request", "date must be written as YYYY-MM-DD")
+		return
+	}
+	a, err := h.store.Availability(r.Context(), r.PathValue("slug"), date)
+	var outside DateRangeError
+	switch {
+	case errors.Is(err, ErrNotFound):
+		web.Error(w, http.StatusNotFound, "venue_not_found", "This venue is not listed.")
+	case errors.As(err, &outside):
+		web.Error(w, http.StatusBadRequest, "date_out_of_range", outside.Error())
+	case err != nil:
+		web.Internal(w, r, err)
+	default:
+		web.JSON(w, http.StatusOK, a)
+	}
 }
 
 func parseSearch(q url.Values) (SearchParams, error) {

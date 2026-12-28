@@ -80,14 +80,26 @@ export function photoUrl(photo: Photo): string {
   return `/photos/${photo.key}`;
 }
 
+export type SlotStatus = "free" | "past" | "unavailable";
+
+export type Availability = {
+  date: string;
+  firstDate: string;
+  lastDate: string;
+  /** Empty when the venue is closed that day. */
+  hours: { hour: number; band: Rate["band"] | null; pricePhp: number | null }[];
+  /** `slots` has one status for each entry in `hours`, in the same order. */
+  courts: { name: string; setting: Setting; slots: SlotStatus[] }[];
+};
+
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
-/** Returns null on 404 and throws on any other failure. */
-async function get<T>(path: string): Promise<T | null> {
+/** Returns null on 404, or another status in `missing`, and throws on any other failure. */
+async function get<T>(path: string, missing = [404]): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     signal: AbortSignal.timeout(10_000),
   });
-  if (res.status === 404) return null;
+  if (missing.includes(res.status)) return null;
   if (!res.ok) throw new Error(`API ${path} returned ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -126,3 +138,12 @@ export async function searchVenues(params: {
 export const getVenue = cache((slug: string) =>
   get<VenueProfile>(`/v1/venues/${encodeURIComponent(slug)}`),
 );
+
+/** Today when no date is given. Null when the venue or the date cannot be shown. */
+export function getAvailability(slug: string, date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : "";
+  return get<Availability>(
+    `/v1/venues/${encodeURIComponent(slug)}/availability${query}`,
+    [400, 404],
+  );
+}

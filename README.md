@@ -66,6 +66,7 @@ pnpm test
 | `GET /v1/amenities` | Amenity list |
 | `GET /v1/venues` | Search: `city`, `q`, `setting` (`indoor` or `outdoor`), `maxPrice`, `sort` (`name` or `courts`), `page`, `pageSize` |
 | `GET /v1/venues/{slug}` | Venue profile |
+| `GET /v1/venues/{slug}/availability` | Hourly slots of each court on `date` (`YYYY-MM-DD`), from today to 14 days ahead |
 
 Only approved venues are ever returned. Prices are whole pesos per court per
 hour. Hours above 24 are past midnight, so 26 is 2 AM. Errors look like
