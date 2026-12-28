@@ -36,8 +36,7 @@ export async function deleteAccount(): Promise<string | null> {
   const token = await (await auth()).getToken();
   if (!token) return SIGNED_OUT;
   try {
-    await deleteMe(token);
-    return null;
+    return await deleteMe(token);
   } catch (err) {
     console.error(err);
     return TRY_AGAIN;

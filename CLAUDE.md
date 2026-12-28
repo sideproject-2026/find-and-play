@@ -1,8 +1,8 @@
 # Find and Play
 
 Pickleball court finder for Metro Manila: a Go API (`apps/api`) over PostgreSQL
-with PostGIS, and a Next.js website (`apps/web`) that reads from it. Discovery
-and player accounts so far; `README.md` has setup, the endpoint list and what is not built.
+with PostGIS, and a Next.js website (`apps/web`) that reads from it. Discovery,
+player accounts and booking without payment so far; `README.md` has setup, the endpoint list and what is not built.
 
 ## Commands
 
@@ -77,6 +77,12 @@ CI runs these same checks (`gofmt` must list nothing, Go tests use `-race`).
 - Hours and rates are dated. Hours use the latest `effective_from` that is not in
   the future; rates also respect `effective_to`. Peak wins where bands overlap.
 - Day 0 is Sunday, and bit 0 of `days_mask` is Sunday.
+- A slot is taken by a confirmed booking or a hold that has not run out. Always
+  compare `hold_expires_at` with `now()`: no job marks holds as expired.
+- `booking_slots.starts_at` is the real start time. Compare that, not the hour,
+  because 25 on Monday and 1 on Tuesday are the same slot.
+- There is no payment gateway for now, whatever the specification says: the player
+  confirms and pays the venue (`docs/decisions/0003-booking-without-payment.md`).
 - Metro Manila only: 17 fixed cities, inserted by the first migration.
 
 ## Conventions

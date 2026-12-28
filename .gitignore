@@ -7,3 +7,8 @@
 node_modules/
 apps/api/api
 *.exe
+
+# Claude Code settings and installed skills on this computer
+.claude/
+.agents/
+skills-lock.json

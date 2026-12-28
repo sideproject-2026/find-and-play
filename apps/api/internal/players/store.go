@@ -3,7 +3,10 @@ package players
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
+
+var ErrUpcomingBooking = errors.New("the player has an upcoming booking")
 
 type Store struct{ db *sql.DB }
 
@@ -33,7 +36,8 @@ func (s *Store) Update(ctx context.Context, userID string, d Details) (Player, e
 	return p, err
 }
 
-// Delete removes the player's data, then runs deleteSignIn. When that fails the
+// Delete removes the player's data unless they have a booking that has not ended.
+// Past bookings stay without a player, and a hold is given up. It then runs deleteSignIn. When that fails the
 // data stays, so the player can sign in and try again.
 func (s *Store) Delete(ctx context.Context, userID string, deleteSignIn func() error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -41,6 +45,24 @@ func (s *Store) Delete(ctx context.Context, userID string, deleteSignIn func() e
 		return err
 	}
 	defer tx.Rollback()
+	// The lock stops a hold being confirmed at the same moment.
+	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM players WHERE clerk_user_id = $1 FOR UPDATE`, userID); err != nil {
+		return err
+	}
+	var upcoming bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM bookings b
+		JOIN players p ON p.id = b.player_id JOIN booking_slots s ON s.booking_id = b.id
+		WHERE p.clerk_user_id = $1 AND b.status = 'confirmed'
+		  AND s.starts_at + interval '1 hour' > now())`, userID).Scan(&upcoming); err != nil {
+		return err
+	}
+	if upcoming {
+		return ErrUpcomingBooking
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM bookings b USING players p
+		WHERE p.id = b.player_id AND p.clerk_user_id = $1 AND b.status <> 'confirmed'`, userID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM players WHERE clerk_user_id = $1`, userID); err != nil {
 		return err
 	}

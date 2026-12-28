@@ -44,7 +44,7 @@ func testDB(t *testing.T) *sql.DB {
 	if _, err := db.Migrate(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(`DELETE FROM venues; DELETE FROM players`); err != nil {
+	if _, err := pool.Exec(`DELETE FROM bookings; DELETE FROM venues; DELETE FROM players`); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open("../../../../data/venues.csv")

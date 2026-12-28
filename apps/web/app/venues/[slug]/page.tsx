@@ -132,8 +132,8 @@ async function Venue({ params, searchParams }: Props) {
             ))}
           </dl>
           <p className="mt-2 text-sm text-muted">
-            Philippine time. Open hours do not mean a court is free, so check
-            with the venue before you go.
+            Philippine time. Open hours do not mean a court is free, so check the
+            slots above.
           </p>
         </section>
 

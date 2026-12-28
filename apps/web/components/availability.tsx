@@ -1,15 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SlotPicker } from "@/components/slot-picker";
 import { getAvailability } from "@/lib/api";
 import { addDays, dateParts, datesBetween, isDate } from "@/lib/dates";
-import { formatHour, formatPeso } from "@/lib/format";
 import { first } from "@/lib/search";
-
-/** Past slots are left out of the grid, so they have no style. */
-const SHOWN = {
-  free: { label: "Free", cell: "border border-court bg-surface" },
-  unavailable: { label: "Unavailable", cell: "bg-line" },
-};
+import { parseChoice } from "@/lib/slots";
 
 /** Each court's hourly slots for the date in the page's query string. */
 export async function Availability({
@@ -19,7 +14,8 @@ export async function Availability({
   slug: string;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const asked = first((await searchParams).date);
+  const query = await searchParams;
+  const asked = first(query.date);
   let data = isDate(asked) ? await getAvailability(slug, asked) : null;
   // A saved link can name a day that has passed, so fall back to today.
   const replaced = asked !== "" && data === null;
@@ -86,66 +82,17 @@ export async function Availability({
           {!anyFree && (
             <p className="mb-3">No free slots left on this day. Pick another date.</p>
           )}
-          <div
-            role="region"
-            aria-label={`Slots on ${chosen.full}`}
-            tabIndex={0}
-            className="relative overflow-x-auto rounded-lg border border-line bg-surface"
-          >
-            <table className="w-full border-separate border-spacing-1 text-sm">
-              <thead>
-                <tr>
-                  <th scope="col" className="sticky left-0 z-10 bg-surface px-3 text-left">
-                    Court
-                  </th>
-                  {hours.map(({ hour }) => (
-                    <th
-                      key={hour}
-                      scope="col"
-                      className="min-w-14 py-2 align-bottom font-normal whitespace-nowrap text-muted"
-                    >
-                      {/* Hours after midnight fall on the next calendar day. */}
-                      {hour >= 24 && <span className="block">{nextDay.weekday}</span>}
-                      {formatHour(hour)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {courts.map((court, row) => (
-                  <tr key={court.name}>
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-10 bg-surface px-3 text-left whitespace-nowrap"
-                    >
-                      <span className="block text-base font-semibold">{court.name}</span>
-                      <span className="font-normal text-muted">{court.setting}</span>
-                    </th>
-                    {hours.map(({ hour, pricePhp, slots }) => {
-                      const status = slots[row] === "free" ? "free" : "unavailable";
-                      return (
-                        <td
-                          key={hour}
-                          className={`h-14 rounded-sm text-center font-semibold ${SHOWN[status].cell}`}
-                        >
-                          <span className="sr-only">{SHOWN[status].label} </span>
-                          {status === "free" && pricePhp !== null && formatPeso(pricePhp)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {Object.values(SHOWN).map(({ label, cell }) => (
-              <li key={label} className="flex items-center gap-2">
-                <span aria-hidden="true" className={`h-4 w-4 rounded-sm ${cell}`} />
-                {label}
-              </li>
-            ))}
-          </ul>
+          {/* The key starts a new choice for each venue and date. */}
+          <SlotPicker
+            key={`${slug} ${date}`}
+            slug={slug}
+            date={date}
+            dateLabel={chosen.full}
+            nextWeekday={nextDay.weekday}
+            courts={courts}
+            hours={hours}
+            initial={replaced ? { courtId: null, hours: [] } : parseChoice(query)}
+          />
         </>
       )}
       <p className="mt-3 text-sm text-muted">

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +26,8 @@ const testOrigin = "https://web.example.com"
 
 // fakeClerk stands in for Clerk's API, so the real SDK checks real signatures.
 type fakeClerk struct {
+	db         *sql.DB
+	mu         sync.Mutex
 	key        *rsa.PrivateKey
 	users      map[string]string // user ID to email address
 	failDelete bool
@@ -36,7 +40,7 @@ func newMeAPI(t *testing.T) (http.Handler, *fakeClerk) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeClerk{key: key, users: map[string]string{"user_ana": "ana@example.com", "user_ben": "ben@example.com"}}
+	f := &fakeClerk{db: pool, key: key, users: map[string]string{"user_ana": "ana@example.com", "user_ben": "ben@example.com"}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	secret := "sk_test_" + t.Name() // the SDK caches signing keys per secret
@@ -54,6 +58,8 @@ func (f *fakeClerk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}}})
 		return
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	id := strings.TrimPrefix(r.URL.Path, "/users/")
 	email, ok := f.users[id]
 	switch {

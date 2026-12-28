@@ -2,8 +2,7 @@
 
 import { useActionState } from "react";
 import { type SaveState, saveDetails } from "@/app/account/actions";
-
-const INPUT = "mt-1 min-h-12 w-full rounded-md border border-line bg-surface px-4 text-ink";
+import { DetailsFields } from "@/components/details-fields";
 
 export function DetailsForm({
   email,
@@ -26,36 +25,7 @@ export function DetailsForm({
         <p className="font-semibold">Email</p>
         <p className="break-words">{email}</p>
       </div>
-      <div>
-        <label htmlFor="name" className="font-semibold">
-          Name
-        </label>
-        <input
-          id="name"
-          name="name"
-          autoComplete="name"
-          required
-          maxLength={100}
-          defaultValue={state.name}
-          className={INPUT}
-        />
-      </div>
-      <div>
-        <label htmlFor="mobileNumber" className="font-semibold">
-          Mobile number
-        </label>
-        <input
-          id="mobileNumber"
-          name="mobileNumber"
-          type="tel"
-          autoComplete="tel"
-          required
-          maxLength={20}
-          placeholder="0917 123 4567"
-          defaultValue={state.mobileNumber}
-          className={`${INPUT} placeholder:text-muted`}
-        />
-      </div>
+      <DetailsFields name={state.name} mobileNumber={state.mobileNumber} />
       <button
         type="submit"
         disabled={saving}

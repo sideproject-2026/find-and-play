@@ -97,9 +97,14 @@ pnpm test
 | `GET /v1/venues/{slug}/availability` | Hourly slots of each court on `date` (`YYYY-MM-DD`), from today to 14 days ahead |
 | `GET /v1/me` | The signed-in player: `name`, `email`, `mobileNumber` |
 | `PUT /v1/me` | Saves `name` and `mobileNumber` (Philippine numbers only) |
-| `DELETE /v1/me` | Deletes the player's data and sign-in |
+| `DELETE /v1/me` | Deletes the player's data and sign-in. Refused while a booking is upcoming |
+| `POST /v1/bookings` | Holds 1 to 4 slots for 10 minutes: `venueSlug`, `courtId`, `date`, `hours` |
+| `GET /v1/bookings/{reference}` | One of the player's own holds or bookings |
+| `POST /v1/bookings/{reference}/confirm` | Confirms a hold. Needs a name and mobile number |
+| `POST /v1/bookings/{reference}/release` | Gives the held slots back |
+| `GET /v1/me/hold` | The slots the player is holding now, or 404 |
 
-The `/v1/me` endpoints need `Authorization: Bearer <Clerk session token>` and
+The `/v1/me` and `/v1/bookings` endpoints need `Authorization: Bearer <Clerk session token>` and
 return 401 without a valid one.
 
 Only approved venues are ever returned. Prices are whole pesos per court per
@@ -109,4 +114,5 @@ hour. Hours above 24 are past midnight, so 26 is 2 AM. Errors look like
 ## Not built yet
 
 Day, time and amenity filters, photo uploads, the owner portal, admin review,
-booking and payments. The terms and privacy pages are drafts.
+My Bookings, cancelling, QR codes and online payment. Venues are not told about
+bookings yet, so the site must not open to the public. The terms and privacy pages are drafts.

@@ -39,15 +39,15 @@ func (h *Handler) Register(mux *http.ServeMux, requireAuth func(http.HandlerFunc
 	mux.Handle("DELETE /v1/me", requireAuth(h.delete))
 }
 
-var errAccountGone = errors.New("the sign-in no longer exists")
+var ErrAccountGone = errors.New("the sign-in no longer exists")
 
-// sync loads the caller from Clerk rather than trusting only the token, which
+// Sync loads the caller from Clerk rather than trusting only the token, which
 // stays valid for up to a minute after the account is deleted.
-func (h *Handler) sync(ctx context.Context) (Player, error) {
+func (h *Handler) Sync(ctx context.Context) (Player, error) {
 	id := auth.UserID(ctx)
 	u, err := h.users.Get(ctx, id)
 	if isNotFound(err) {
-		return Player{}, errAccountGone
+		return Player{}, ErrAccountGone
 	}
 	if err != nil {
 		return Player{}, err
@@ -60,7 +60,7 @@ func (h *Handler) sync(ctx context.Context) (Player, error) {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	p, err := h.sync(r.Context())
+	p, err := h.Sync(r.Context())
 	respond(w, r, p, err)
 }
 
@@ -82,7 +82,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	d.MobileNumber = mobile
 
-	if _, err := h.sync(r.Context()); err != nil {
+	if _, err := h.Sync(r.Context()); err != nil {
 		respond(w, r, Player{}, err)
 		return
 	}
@@ -90,8 +90,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, p, err)
 }
 
-// delete removes the player here and their sign-in at Clerk. Once bookings
-// exist, it must refuse while any are upcoming.
+// delete removes the player here and their sign-in at Clerk.
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := auth.UserID(ctx)
@@ -101,6 +100,10 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
+	if errors.Is(err, ErrUpcomingBooking) {
+		web.Error(w, http.StatusConflict, "upcoming_booking", "You have an upcoming booking. You can delete your account after it ends.")
+		return
+	}
 	if err != nil {
 		web.Internal(w, r, err)
 		return
@@ -110,7 +113,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 func respond(w http.ResponseWriter, r *http.Request, p Player, err error) {
 	switch {
-	case errors.Is(err, errAccountGone):
+	case errors.Is(err, ErrAccountGone):
 		auth.Unauthorized(w, r)
 	case err != nil:
 		web.Internal(w, r, err)

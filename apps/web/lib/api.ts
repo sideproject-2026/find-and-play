@@ -89,11 +89,26 @@ export type Availability = {
   /** Empty when the venue is closed that day. */
   hours: { hour: number; band: Rate["band"] | null; pricePhp: number | null }[];
   /** `slots` has one status for each entry in `hours`, in the same order. */
-  courts: { name: string; setting: Setting; slots: SlotStatus[] }[];
+  courts: { id: number; name: string; setting: Setting; slots: SlotStatus[] }[];
 };
 
 /** The signed-in player, from apps/api/internal/players/model.go. */
 export type Player = { name: string; email: string; mobileNumber: string };
+
+/** A hold or booking of the signed-in player, from apps/api/internal/bookings/model.go. */
+export type Booking = {
+  reference: string;
+  status: "held" | "confirmed" | "released" | "expired";
+  venueSlug: string;
+  venueName: string;
+  address: string;
+  courtId: number;
+  court: string;
+  date: string;
+  slots: { hour: number; pricePhp: number }[];
+  totalPhp: number;
+  secondsLeft: number;
+};
 
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
@@ -151,8 +166,9 @@ export function getAvailability(slug: string, date?: string) {
   );
 }
 
-function callMe(token: string, init?: RequestInit) {
-  return fetch(`${API_URL}/v1/me`, {
+/** Calls a private endpoint. `token` is the caller's Clerk session token. */
+function callPrivate(token: string, path: string, init?: RequestInit) {
+  return fetch(`${API_URL}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
@@ -160,9 +176,9 @@ function callMe(token: string, init?: RequestInit) {
   });
 }
 
-/** `token` is the caller's Clerk session token. Null when the API refuses it. */
+/** Null when the API refuses the token. */
 export async function getMe(token: string): Promise<Player | null> {
-  const res = await callMe(token);
+  const res = await callPrivate(token, "/v1/me");
   if (res.status === 401) return null;
   if (!res.ok) throw new Error(`API GET /v1/me returned ${res.status}`);
   return res.json() as Promise<Player>;
@@ -173,16 +189,64 @@ export async function updateMe(
   token: string,
   details: Pick<Player, "name" | "mobileNumber">,
 ): Promise<string | null> {
-  const res = await callMe(token, { method: "PUT", body: JSON.stringify(details) });
+  const res = await callPrivate(token, "/v1/me", { method: "PUT", body: JSON.stringify(details) });
   if (res.ok) return null;
-  if (res.status === 400) {
-    const body = (await res.json()) as { error: { message: string } };
-    return body.error.message;
-  }
+  if (res.status === 400) return (await readError(res)).message;
   throw new Error(`API PUT /v1/me returned ${res.status}`);
 }
 
-export async function deleteMe(token: string): Promise<void> {
-  const res = await callMe(token, { method: "DELETE" });
-  if (!res.ok) throw new Error(`API DELETE /v1/me returned ${res.status}`);
+/** Returns null when deleted, or why the player cannot delete the account yet. */
+export async function deleteMe(token: string): Promise<string | null> {
+  const res = await callPrivate(token, "/v1/me", { method: "DELETE" });
+  if (res.ok) return null;
+  if (res.status === 409) return (await readError(res)).message;
+  throw new Error(`API DELETE /v1/me returned ${res.status}`);
+}
+
+async function readError(res: Response) {
+  const body = (await res.json()) as { error: { code: string; message: string } };
+  return body.error;
+}
+
+/** Problems the player can act on come back with a message. Others throw. */
+export async function createHold(
+  token: string,
+  request: { venueSlug: string; courtId: number; date: string; hours: number[] },
+): Promise<{ ok: true; booking: Booking } | { ok: false; code: string; message: string }> {
+  const res = await callPrivate(token, "/v1/bookings", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+  if (res.ok) return { ok: true, booking: (await res.json()) as Booking };
+  if (res.status < 500) return { ok: false, ...(await readError(res)) };
+  throw new Error(`API POST /v1/bookings returned ${res.status}`);
+}
+
+/** Null when the player has no such booking. */
+export async function getBooking(token: string, reference: string): Promise<Booking | null> {
+  return readBooking(await callPrivate(token, `/v1/bookings/${encodeURIComponent(reference)}`));
+}
+
+/** The slots the player is holding now, if any. */
+export async function getActiveHold(token: string): Promise<Booking | null> {
+  return readBooking(await callPrivate(token, "/v1/me/hold"));
+}
+
+async function readBooking(res: Response): Promise<Booking | null> {
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`API booking request returned ${res.status}`);
+  return res.json() as Promise<Booking>;
+}
+
+/** Returns null when done, or a message for the player. */
+export async function changeBooking(
+  token: string,
+  reference: string,
+  change: "confirm" | "release",
+): Promise<string | null> {
+  const path = `/v1/bookings/${encodeURIComponent(reference)}/${change}`;
+  const res = await callPrivate(token, path, { method: "POST" });
+  if (res.ok) return null;
+  if (res.status < 500) return (await readError(res)).message;
+  throw new Error(`API POST booking ${change} returned ${res.status}`);
 }

@@ -77,6 +77,11 @@ func insert(ctx context.Context, tx *sql.Tx, r *row) error {
 		return err
 	}
 
+	// Sample bookings go with their venue. Seeding is refused in production.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM bookings USING venues
+		WHERE venues.id = bookings.venue_id AND venues.slug = $1`, f["slug"]); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM venues WHERE slug = $1`, f["slug"]); err != nil {
 		return err
 	}

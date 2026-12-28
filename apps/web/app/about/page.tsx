@@ -17,8 +17,8 @@ export default function AboutPage() {
           compare places before you go.
         </p>
         <p>
-          You book with the venue, not with us. Open hours don’t mean a court is
-          free, so contact the venue first.
+          Pick free slots on a venue page, and we hold them for 10 minutes while you
+          check and confirm. You pay the venue directly.
         </p>
       </div>
       <Link
