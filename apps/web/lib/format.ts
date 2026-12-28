@@ -42,3 +42,8 @@ export function formatDays(mask: number): string {
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** +639171234567 becomes 0917 123 4567. Anything else is returned as it is. */
+export function formatMobile(number: string): string {
+  return number.replace(/^\+63(\d{3})(\d{3})(\d{4})$/, "0$1 $2 $3");
+}

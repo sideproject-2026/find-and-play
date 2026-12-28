@@ -92,6 +92,9 @@ export type Availability = {
   courts: { name: string; setting: Setting; slots: SlotStatus[] }[];
 };
 
+/** The signed-in player, from apps/api/internal/players/model.go. */
+export type Player = { name: string; email: string; mobileNumber: string };
+
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
 
 /** Returns null on 404, or another status in `missing`, and throws on any other failure. */
@@ -146,4 +149,40 @@ export function getAvailability(slug: string, date?: string) {
     `/v1/venues/${encodeURIComponent(slug)}/availability${query}`,
     [400, 404],
   );
+}
+
+function callMe(token: string, init?: RequestInit) {
+  return fetch(`${API_URL}/v1/me`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
+/** `token` is the caller's Clerk session token. Null when the API refuses it. */
+export async function getMe(token: string): Promise<Player | null> {
+  const res = await callMe(token);
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`API GET /v1/me returned ${res.status}`);
+  return res.json() as Promise<Player>;
+}
+
+/** Returns null when saved, or what the player has to correct. */
+export async function updateMe(
+  token: string,
+  details: Pick<Player, "name" | "mobileNumber">,
+): Promise<string | null> {
+  const res = await callMe(token, { method: "PUT", body: JSON.stringify(details) });
+  if (res.ok) return null;
+  if (res.status === 400) {
+    const body = (await res.json()) as { error: { message: string } };
+    return body.error.message;
+  }
+  throw new Error(`API PUT /v1/me returned ${res.status}`);
+}
+
+export async function deleteMe(token: string): Promise<void> {
+  const res = await callMe(token, { method: "DELETE" });
+  if (!res.ok) throw new Error(`API DELETE /v1/me returned ${res.status}`);
 }

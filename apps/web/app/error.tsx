@@ -14,7 +14,7 @@ export default function ErrorPage({
     <div className="mx-auto max-w-5xl px-4 py-16">
       <h1 className="text-3xl font-bold">We could not load this page</h1>
       <p className="mt-2 text-muted">
-        Court data is not available right now. Please try again in a moment.
+        This information is not available right now. Please try again in a moment.
       </p>
       <button
         type="button"

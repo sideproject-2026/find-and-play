@@ -44,6 +44,9 @@ jobs:
     defaults:
       run:
         working-directory: apps/web
+    env:
+      # The build needs a well-formed key. This one is for clerk.example.com.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

@@ -17,8 +17,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/clerk/clerk-sdk-go/v2"
+	"github.com/clerk/clerk-sdk-go/v2/user"
+
+	"github.com/sideproject-2026/find-and-play/apps/api/internal/auth"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/config"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/db"
+	"github.com/sideproject-2026/find-and-play/apps/api/internal/players"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/seed"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/venues"
 	"github.com/sideproject-2026/find-and-play/apps/api/internal/web"
@@ -79,7 +84,15 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
-func routes(pool *sql.DB) http.Handler {
+// clerkConfig returns nil when there is no key, which only a local API allows.
+func clerkConfig(cfg config.Config) *clerk.ClientConfig {
+	if cfg.ClerkSecretKey == "" {
+		return nil
+	}
+	return &clerk.ClientConfig{BackendConfig: clerk.BackendConfig{Key: &cfg.ClerkSecretKey}}
+}
+
+func routes(pool *sql.DB, clerkCfg *clerk.ClientConfig, webOrigin string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -91,13 +104,24 @@ func routes(pool *sql.DB) http.Handler {
 		web.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	venues.NewHandler(venues.NewStore(pool)).Register(mux)
+	if clerkCfg != nil {
+		players.NewHandler(players.NewStore(pool), user.NewClient(clerkCfg)).
+			Register(mux, auth.Require(clerkCfg, webOrigin))
+	} else {
+		mux.HandleFunc("/v1/me", func(w http.ResponseWriter, _ *http.Request) {
+			web.Error(w, http.StatusServiceUnavailable, "sign_in_unavailable", "Accounts are not set up on this server.")
+		})
+	}
 	return web.Middleware(mux)
 }
 
 func serve(ctx context.Context, cfg config.Config, pool *sql.DB) error {
+	if cfg.ClerkSecretKey == "" {
+		slog.Warn("CLERK_SECRET_KEY is not set, so accounts are switched off")
+	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           routes(pool),
+		Handler:           routes(pool, clerkConfig(cfg), cfg.WebOrigin),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

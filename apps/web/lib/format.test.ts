@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDays, formatHour, formatPriceRange } from "./format.ts";
+import { formatDays, formatHour, formatMobile, formatPriceRange } from "./format.ts";
 
 test("hours use MN and NN, and wrap past midnight", () => {
   assert.deepEqual([0, 6, 12, 17, 24, 26].map(formatHour), [
@@ -17,4 +17,9 @@ test("price range", () => {
 test("days mask starts on Sunday", () => {
   assert.equal(formatDays(127), "Every day");
   assert.equal(formatDays(0b1000001), "Sun, Sat");
+});
+
+test("mobile numbers are shown the local way", () => {
+  assert.equal(formatMobile("+639171234567"), "0917 123 4567");
+  assert.equal(formatMobile(""), "");
 });

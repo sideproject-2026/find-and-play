@@ -13,6 +13,17 @@
   --accent-ink: #2b1500;
   --outdoor: #2c7351;
   --now: #d92d3a;
+
+  /* Clerk's sign-in forms. They are set here and not in ClerkProvider because
+     Clerk's buttons redefine --accent, which would leave them without a color. */
+  --clerk-color-primary: var(--accent);
+  --clerk-color-primary-foreground: var(--accent-ink);
+  --clerk-color-foreground: var(--ink);
+  --clerk-color-muted-foreground: var(--muted);
+  --clerk-color-background: var(--surface);
+  --clerk-color-danger: var(--now);
+  --clerk-color-ring: var(--accent);
+  --clerk-font-size: 1rem;
 }
 
 @theme inline {
@@ -46,4 +57,9 @@ body {
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Orange text is too pale on white, so links in the sign-in forms are blue. */
+.cl-rootBox a {
+  color: var(--court);
 }
